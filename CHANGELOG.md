@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-29
+
+- Fix the right-hand side of TV-mounted Hue gradient strips showing the centre of the screen. The bridge places these strips at a fixed +/-0.4, and on the 4x4 histogram frame the right-hand channels rounded down to the third column instead of the fourth. Such strips are now stretched to the screen edges.
+
 ## [1.5.2] - 2026-12-14
 
 - Merge upstream 1.5.1: QSync Home Assistant card controls and diagnostics, an optional Home Assistant blueprint, letterbox bar cropping after downscaling, and gentler capture recovery during HDMI format changes.
