@@ -15,5 +15,5 @@
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/adeze/lg-hue-sync/issues",
-  "version": "1.5.2"
+  "version": "1.5.3"
 }
