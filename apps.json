@@ -12,7 +12,7 @@
       "id": "org.webosbrew.lg-hue-sync",
       "title": "Hue & Nanoleaf Sync",
       "iconUri": "https://raw.githubusercontent.com/YogatBear/lg-hue-sync/main/webos-app/icon130.png",
-      "manifestUrl": "https://github.com/YogatBear/lg-hue-sync/releases/download/v1.5.3/manifest.json",
+      "manifestUrl": "https://raw.githubusercontent.com/YogatBear/lg-hue-sync/homebrew/manifest.json",
       "manifest": {
         "id": "org.webosbrew.lg-hue-sync",
         "version": "1.5.3",
@@ -22,7 +22,7 @@
         "iconUri": "https://raw.githubusercontent.com/YogatBear/lg-hue-sync/main/webos-app/icon130.png",
         "sourceUrl": "https://github.com/YogatBear/lg-hue-sync",
         "rootRequired": true,
-        "ipkUrl": "https://github.com/YogatBear/lg-hue-sync/releases/download/v1.5.3/org.webosbrew.lg-hue-sync_1.5.3_all.ipk",
+        "ipkUrl": "https://raw.githubusercontent.com/YogatBear/lg-hue-sync/homebrew/org.webosbrew.lg-hue-sync_1.5.3_all.ipk",
         "ipkHash": {
           "sha256": "8b3eeab7d701306257dfc652911ca5e7d676ed1dca695ed52d93b586ad477f33"
         },
