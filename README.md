@@ -7,6 +7,8 @@
 
 Ambient lighting for rooted LG webOS TVs. A Rust daemon on the TV reads the colours on screen and streams them to Philips Hue Entertainment areas and Nanoleaf 4D strips. A dashboard on your local network handles pairing, calibration, presets and separate controls for Hue and Nanoleaf.
 
+> **This copy** ([YogatBear/lg-hue-sync](https://github.com/YogatBear/lg-hue-sync)) is [dinohusejnovic/lg-hue-sync](https://github.com/dinohusejnovic/lg-hue-sync) 1.5.2 with one fix: the right-hand side of a TV-mounted Hue gradient strip follows the right edge of the screen. To install it, add `https://raw.githubusercontent.com/YogatBear/lg-hue-sync/main/apps.json` in the Homebrew Channel's settings.
+
 This is a fork of [adeze/lg-hue-sync](https://github.com/adeze/lg-hue-sync). On webOS 24/25 it keeps syncing inside streaming apps, DRM-protected video included, by reading colour statistics from the TV's video hardware. It also reacts faster to the picture, with strobe boost and a Dynamic response mode, adds Home Assistant control over MQTT and a Magic Remote mode for the dashboard on the TV, and installs from the Homebrew Channel.
 
 ![The lg-hue-sync dashboard showing presets, device status and live lighting controls](docs/dashboard.png)
