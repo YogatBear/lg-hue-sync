@@ -670,8 +670,50 @@ fn zones_from_v2_configuration(
             Ok(zone)
         })
         .collect::<Result<Vec<_>>>()?;
+    stretch_tv_strips_to_screen_edges(&mut zones);
     zones.sort_by_key(|zone| zone.channel_id);
     Ok(zones)
+}
+
+/// Bridge channels of a TV-mounted gradient strip sit at a fixed +/-0.4 in X and Z, which
+/// maps to 30%/70% of the screen. On the 4x4 histogram frame the right-hand channels then
+/// sample only the third (centre) column. Stretch such U-shaped strips to the screen edges.
+fn stretch_tv_strips_to_screen_edges(zones: &mut [crate::config::LightZone]) {
+    const EDGE: f32 = 0.8;
+    const MAX_INSET: f32 = 0.6;
+    let devices: std::collections::BTreeSet<String> = zones
+        .iter()
+        .filter(|zone| zone.hue_segment_count.is_some_and(|count| count >= 5))
+        .filter_map(|zone| zone.hue_device_id.clone())
+        .collect();
+    for device in devices {
+        let positions: Vec<[f32; 3]> = zones
+            .iter()
+            .filter(|zone| zone.hue_device_id.as_ref() == Some(&device))
+            .filter_map(|zone| zone.hue_channel_position)
+            .collect();
+        let bounds = |axis: usize| {
+            positions.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| {
+                (lo.min(p[axis]), hi.max(p[axis]))
+            })
+        };
+        let ((x_lo, x_hi), (z_lo, z_hi)) = (bounds(0), bounds(2));
+        let inset = |lo: f32, hi: f32| lo < -0.2 && hi > 0.2 && lo > -MAX_INSET && hi < MAX_INSET;
+        if !inset(x_lo, x_hi) || !inset(z_lo, z_hi) {
+            continue; // Not wrapped around the screen, or already near its edges.
+        }
+        let (x_scale, z_scale) = (EDGE / x_hi.max(-x_lo), EDGE / z_hi.max(-z_lo));
+        for zone in zones
+            .iter_mut()
+            .filter(|zone| zone.hue_device_id.as_ref() == Some(&device))
+        {
+            if let Some(position) = zone.hue_channel_position.as_mut() {
+                position[0] *= x_scale;
+                position[2] *= z_scale;
+            }
+            zone.set_depth_influence(crate::config::default_depth_influence());
+        }
+    }
 }
 
 #[cfg(test)]
@@ -984,6 +1026,86 @@ mod tests {
         assert_eq!(zones[0].name, "Hue Flux · Segment 2");
         assert_eq!(zones[0].hue_device_id.as_deref(), Some("device-1"));
         assert_eq!(zones[0].hue_segment_count, Some(3));
+    }
+
+    #[test]
+    fn tv_strip_channels_sample_the_matching_screen_edges() {
+        // Fixed bridge layout of a Play gradient strip: up the left, along the top, down the right.
+        let points = [
+            (-0.4, -0.4),
+            (-0.4, 0.0),
+            (-0.4, 0.4),
+            (0.0, 0.4),
+            (0.4, 0.4),
+            (0.4, 0.0),
+            (0.4, -0.4),
+        ];
+        let channels: Vec<_> = points
+            .iter()
+            .enumerate()
+            .map(|(i, (x, z))| {
+                serde_json::json!({
+                    "channel_id": i, "position": {"x": x, "y": 0.8, "z": z},
+                    "members": [{"service": {"rid": "s"}, "index": i}]
+                })
+            })
+            .collect();
+        let services = vec![serde_json::json!({
+            "id": "s", "owner": {"rid": "strip"}, "segments": [{}, {}, {}, {}, {}, {}, {}]
+        })];
+        let devices = vec![serde_json::json!({"id": "strip", "metadata": {"name": "Strip"}})];
+        let zones = zones_from_v2_configuration(
+            &serde_json::json!({"channels": channels}),
+            Some(&services),
+            Some(&devices),
+        )
+        .unwrap();
+        // 4x4 frame; pixel (column, row) is encoded as red = column, green = row.
+        let mut data = vec![255u8; 4 * 4 * 4];
+        for (i, pixel) in data.chunks_mut(4).enumerate() {
+            pixel[0] = 50 + 50 * (i % 4) as u8;
+            pixel[1] = 50 + 50 * (i / 4) as u8;
+            pixel[2] = 50;
+        }
+        let mut sampler = crate::color::zones::ZoneSampler::new(zones, 1.0, false, false, 1.0, 0.0);
+        sampler.set_peak_weight(0.0);
+        sampler.set_max_color_step(255);
+        let (colors, _) = sampler.sample_frame(&data, 4, 4, false);
+        let cells: Vec<(u8, u8)> = colors
+            .iter()
+            .map(|(_, c)| ((c.r - 50) / 50, (c.g - 50) / 50))
+            .collect();
+        println!("cells (column,row) = {cells:?}");
+        assert!(cells[..3].iter().all(|cell| cell.0 == 0), "left: {cells:?}");
+        assert!(
+            cells[4..].iter().all(|cell| cell.0 == 3),
+            "right: {cells:?}"
+        );
+        assert!(cells[2..5].iter().all(|cell| cell.1 == 0), "top: {cells:?}");
+    }
+
+    #[test]
+    fn strips_already_at_the_edges_are_not_moved() {
+        let channels: Vec<_> = [-0.9, -0.4, 0.0, 0.4, 0.9]
+            .iter()
+            .enumerate()
+            .map(|(i, x)| {
+                serde_json::json!({
+                    "channel_id": i, "position": {"x": x, "y": 0.8, "z": 0.0},
+                    "members": [{"service": {"rid": "s"}, "index": i}]
+                })
+            })
+            .collect();
+        let services = vec![serde_json::json!({
+            "id": "s", "owner": {"rid": "strip"}, "segments": [{}, {}, {}, {}, {}]
+        })];
+        let zones = zones_from_v2_configuration(
+            &serde_json::json!({"channels": channels}),
+            Some(&services),
+            None,
+        )
+        .unwrap();
+        assert_eq!(zones[1].hue_channel_position.unwrap()[0], -0.4);
     }
 
     #[test]
